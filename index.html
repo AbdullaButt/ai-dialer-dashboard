@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Dialer Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #334155;
+        }
+        .header h1 { font-size: 24px; color: #fff; }
+        .status-badge {
+            background: #22c55e;
+            color: #000;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 14px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .campaign-info {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+        .campaign-info h2 { font-size: 20px; margin-bottom: 8px; }
+        .campaign-meta { color: #94a3b8; font-size: 14px; }
+        
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .stat-card.dialing { border-left: 4px solid #3b82f6; }
+        .stat-card.completed { border-left: 4px solid #22c55e; }
+        .stat-card.failed { border-left: 4px solid #ef4444; }
+        .stat-card.queued { border-left: 4px solid #f59e0b; }
+        .stat-icon { font-size: 28px; margin-bottom: 8px; }
+        .stat-value { font-size: 36px; font-weight: 700; color: #fff; }
+        .stat-label { color: #94a3b8; font-size: 14px; margin-top: 4px; }
+        
+        /* Metrics Row */
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .metric {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .metric-label { color: #94a3b8; font-size: 14px; }
+        .metric-value { font-size: 20px; font-weight: 600; color: #fff; }
+        .metric-value.good { color: #22c55e; }
+        .metric-value.warning { color: #f59e0b; }
+        
+        /* Two Column Layout */
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 900px) {
+            .two-col { grid-template-columns: 1fr; }
+        }
+        
+        /* Error Breakdown */
+        .panel {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .panel h3 {
+            font-size: 16px;
+            margin-bottom: 16px;
+            color: #fff;
+        }
+        .error-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #334155;
+        }
+        .error-row:last-child { border-bottom: none; }
+        .error-type {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .error-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .error-dot.network { background: #ef4444; }
+        .error-dot.carrier { background: #f59e0b; }
+        .error-dot.amd { background: #8b5cf6; }
+        .error-dot.transfer { background: #ec4899; }
+        .error-dot.ai { background: #06b6d4; }
+        .error-dot.hangup { background: #6b7280; }
+        .error-dot.invalid { background: #f43f5e; }
+        .error-count { font-weight: 600; }
+        .error-action {
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: #334155;
+            color: #94a3b8;
+        }
+        
+        /* Live Call Feed */
+        .call-feed {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .call-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            background: #0f172a;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .call-item:hover { background: #334155; }
+        .call-status {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        .call-status.success { background: #166534; }
+        .call-status.failed { background: #991b1b; }
+        .call-status.dialing { background: #1d4ed8; }
+        .call-status.amd { background: #6b21a8; }
+        .call-details { flex: 1; }
+        .call-number { font-weight: 500; color: #fff; }
+        .call-info { font-size: 12px; color: #94a3b8; }
+        .call-time { font-size: 12px; color: #64748b; }
+        
+        /* Disposition Panel */
+        .disposition-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        .disposition-item {
+            background: #0f172a;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+        .disposition-value { font-size: 24px; font-weight: 700; color: #fff; }
+        .disposition-label { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+        
+        /* Alerts */
+        .alerts {
+            margin-bottom: 24px;
+        }
+        .alert {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .alert.warning {
+            background: rgba(245, 158, 11, 0.15);
+            border: 1px solid #f59e0b;
+        }
+        .alert.error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid #ef4444;
+        }
+        .alert-icon { font-size: 20px; }
+        .alert-text { flex: 1; font-size: 14px; }
+        .alert-time { font-size: 12px; color: #64748b; }
+        
+        /* Retry Queue */
+        .retry-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #334155;
+        }
+        .retry-item:last-child { border-bottom: none; }
+        .retry-number { color: #fff; font-weight: 500; }
+        .retry-reason { font-size: 12px; color: #94a3b8; }
+        .retry-time {
+            font-size: 12px;
+            background: #334155;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #64748b;
+            font-size: 12px;
+        }
+        .footer a { color: #3b82f6; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 AI Dialer Dashboard</h1>
+        <span class="status-badge">● RUNNING</span>
+    </div>
+    
+    <div class="alerts">
+        <div class="alert warning">
+            <span class="alert-icon">⚠️</span>
+            <span class="alert-text">Answer rate dropped to 58% (threshold: 60%) — consider pausing</span>
+            <span class="alert-time">2 min ago</span>
+        </div>
+    </div>
+    
+    <div class="campaign-info">
+        <h2>🚗 Cars24 March Outreach</h2>
+        <div class="campaign-meta">Started: Today 10:30 AM · Running for 1h 47m · 1,000 contacts loaded</div>
+    </div>
+    
+    <div class="stats-grid">
+        <div class="stat-card dialing">
+            <div class="stat-icon">📞</div>
+            <div class="stat-value" id="dialing-count">12</div>
+            <div class="stat-label">Dialing Now</div>
+        </div>
+        <div class="stat-card completed">
+            <div class="stat-icon">✅</div>
+            <div class="stat-value" id="completed-count">847</div>
+            <div class="stat-label">Completed</div>
+        </div>
+        <div class="stat-card failed">
+            <div class="stat-icon">❌</div>
+            <div class="stat-value" id="failed-count">23</div>
+            <div class="stat-label">Failed</div>
+        </div>
+        <div class="stat-card queued">
+            <div class="stat-icon">⏳</div>
+            <div class="stat-value" id="queued-count">118</div>
+            <div class="stat-label">In Queue</div>
+        </div>
+    </div>
+    
+    <div class="metrics-row">
+        <div class="metric">
+            <span class="metric-label">Answer Rate</span>
+            <span class="metric-value warning">68%</span>
+        </div>
+        <div class="metric">
+            <span class="metric-label">Avg Duration</span>
+            <span class="metric-value">2m 14s</span>
+        </div>
+        <div class="metric">
+            <span class="metric-label">AI Latency</span>
+            <span class="metric-value good">420ms</span>
+        </div>
+        <div class="metric">
+            <span class="metric-label">Transfer Rate</span>
+            <span class="metric-value">12%</span>
+        </div>
+    </div>
+    
+    <div class="two-col">
+        <div class="panel">
+            <h3>🚨 Error Breakdown</h3>
+            <div class="error-row">
+                <div class="error-type">
+                    <span class="error-dot network"></span>
+                    <span>NETWORK_ERROR</span>
+                </div>
+                <span class="error-count">3</span>
+                <span class="error-action">Retry immediately</span>
+            </div>
+            <div class="error-row">
+                <div class="error-type">
+                    <span class="error-dot carrier"></span>
+                    <span>CARRIER_REJECT</span>
+                </div>
+                <span class="error-count">5</span>
+                <span class="error-action">Investigate</span>
+            </div>
+            <div class="error-row">
+                <div class="error-type">
+                    <span class="error-dot amd"></span>
+                    <span>AMD_DETECTED</span>
+                </div>
+                <span class="error-count">89</span>
+                <span class="error-action">Left voicemail</span>
+            </div>
+            <div class="error-row">
+                <div class="error-type">
+                    <span class="error-dot transfer"></span>
+                    <span>TRANSFER_FAILED</span>
+                </div>
+                <span class="error-count">2</span>
+                <span class="error-action">Retry in 30m</span>
+            </div>
+            <div class="error-row">
+                <div class="error-type">
+                    <span class="error-dot ai"></span>
+                    <span>AI_ERROR</span>
+                </div>
+                <span class="error-count">1</span>
+                <span class="error-action">Fallback model</span>
+            </div>
+            <div class="error-row">
+                <div class="error-type">
+                    <span class="error-dot hangup"></span>
+                    <span>USER_HANGUP</span>
+                </div>
+                <span class="error-count">156</span>
+                <span class="error-action">No retry</span>
+            </div>
+            <div class="error-row">
+                <div class="error-type">
+                    <span class="error-dot invalid"></span>
+                    <span>INVALID_NUMBER</span>
+                </div>
+                <span class="error-count">7</span>
+                <span class="error-action">Flag for review</span>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h3>📊 Dispositions</h3>
+            <div class="disposition-grid">
+                <div class="disposition-item">
+                    <div class="disposition-value" style="color: #22c55e">31</div>
+                    <div class="disposition-label">🎯 Interested / Sale</div>
+                </div>
+                <div class="disposition-item">
+                    <div class="disposition-value" style="color: #3b82f6">47</div>
+                    <div class="disposition-label">📅 Callback Scheduled</div>
+                </div>
+                <div class="disposition-item">
+                    <div class="disposition-value" style="color: #f59e0b">312</div>
+                    <div class="disposition-label">🤔 Not Interested</div>
+                </div>
+                <div class="disposition-item">
+                    <div class="disposition-value" style="color: #ef4444">18</div>
+                    <div class="disposition-label">🚫 Do Not Call</div>
+                </div>
+                <div class="disposition-item">
+                    <div class="disposition-value" style="color: #8b5cf6">89</div>
+                    <div class="disposition-label">📠 Voicemail Left</div>
+                </div>
+                <div class="disposition-item">
+                    <div class="disposition-value" style="color: #6b7280">350</div>
+                    <div class="disposition-label">📵 No Answer</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="two-col">
+        <div class="panel">
+            <h3>📡 Live Call Feed</h3>
+            <div class="call-feed" id="call-feed">
+                <div class="call-item">
+                    <div class="call-status dialing">📞</div>
+                    <div class="call-details">
+                        <div class="call-number">+61 412 345 678</div>
+                        <div class="call-info">Ringing... 8s</div>
+                    </div>
+                    <div class="call-time">now</div>
+                </div>
+                <div class="call-item">
+                    <div class="call-status success">✅</div>
+                    <div class="call-details">
+                        <div class="call-number">+61 423 987 654</div>
+                        <div class="call-info">Completed · 3m 24s · Interested</div>
+                    </div>
+                    <div class="call-time">1m ago</div>
+                </div>
+                <div class="call-item">
+                    <div class="call-status amd">📠</div>
+                    <div class="call-details">
+                        <div class="call-number">+61 455 111 222</div>
+                        <div class="call-info">Voicemail detected · Left message</div>
+                    </div>
+                    <div class="call-time">2m ago</div>
+                </div>
+                <div class="call-item">
+                    <div class="call-status failed">❌</div>
+                    <div class="call-details">
+                        <div class="call-number">+61 400 000 123</div>
+                        <div class="call-info">INVALID_NUMBER · Disconnected</div>
+                    </div>
+                    <div class="call-time">3m ago</div>
+                </div>
+                <div class="call-item">
+                    <div class="call-status success">✅</div>
+                    <div class="call-details">
+                        <div class="call-number">+61 411 222 333</div>
+                        <div class="call-info">Completed · 1m 45s · Callback booked</div>
+                    </div>
+                    <div class="call-time">4m ago</div>
+                </div>
+                <div class="call-item">
+                    <div class="call-status dialing">📞</div>
+                    <div class="call-details">
+                        <div class="call-number">+61 433 444 555</div>
+                        <div class="call-info">Connected · AI speaking...</div>
+                    </div>
+                    <div class="call-time">now</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <h3>🔄 Retry Queue (23 pending)</h3>
+            <div class="retry-item">
+                <div>
+                    <div class="retry-number">+61 422 333 444</div>
+                    <div class="retry-reason">BUSY · Attempt 1 of 3</div>
+                </div>
+                <span class="retry-time">in 28m</span>
+            </div>
+            <div class="retry-item">
+                <div>
+                    <div class="retry-number">+61 499 888 777</div>
+                    <div class="retry-reason">NO_ANSWER · Attempt 2 of 3</div>
+                </div>
+                <span class="retry-time">in 1h 12m</span>
+            </div>
+            <div class="retry-item">
+                <div>
+                    <div class="retry-number">+61 477 666 555</div>
+                    <div class="retry-reason">NETWORK_ERROR · Attempt 1 of 3</div>
+                </div>
+                <span class="retry-time">in 2m</span>
+            </div>
+            <div class="retry-item">
+                <div>
+                    <div class="retry-number">+61 488 999 000</div>
+                    <div class="retry-reason">AMD_DETECTED · Try diff time</div>
+                </div>
+                <span class="retry-time">in 3h</span>
+            </div>
+            <div class="retry-item">
+                <div>
+                    <div class="retry-number">+61 411 123 456</div>
+                    <div class="retry-reason">TRANSFER_FAILED · Attempt 1 of 3</div>
+                </div>
+                <span class="retry-time">in 29m</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="panel" style="margin-bottom: 24px;">
+        <h3>📈 Conversion Funnel</h3>
+        <div style="display: flex; align-items: center; gap: 20px; padding: 20px 0; flex-wrap: wrap;">
+            <div style="text-align: center;">
+                <div style="font-size: 32px; font-weight: 700; color: #fff;">1,000</div>
+                <div style="color: #94a3b8; font-size: 14px;">Dialed</div>
+            </div>
+            <div style="color: #64748b; font-size: 24px;">→</div>
+            <div style="text-align: center;">
+                <div style="font-size: 32px; font-weight: 700; color: #3b82f6;">680</div>
+                <div style="color: #94a3b8; font-size: 14px;">Answered (68%)</div>
+            </div>
+            <div style="color: #64748b; font-size: 24px;">→</div>
+            <div style="text-align: center;">
+                <div style="font-size: 32px; font-weight: 700; color: #8b5cf6;">408</div>
+                <div style="color: #94a3b8; font-size: 14px;">Engaged 60s+ (60%)</div>
+            </div>
+            <div style="color: #64748b; font-size: 24px;">→</div>
+            <div style="text-align: center;">
+                <div style="font-size: 32px; font-weight: 700; color: #22c55e;">78</div>
+                <div style="color: #94a3b8; font-size: 14px;">Converted (19%)</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="footer">
+        Powered by <a href="https://telnyx.com">Telnyx</a> AI · Demo Dashboard
+    </div>
+    
+    <script>
+        // Simulate live updates
+        function randomInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+        
+        setInterval(() => {
+            // Update dialing count
+            document.getElementById('dialing-count').textContent = randomInt(8, 15);
+            
+            // Increment completed occasionally
+            const completed = document.getElementById('completed-count');
+            if (Math.random() > 0.7) {
+                completed.textContent = parseInt(completed.textContent) + 1;
+            }
+            
+            // Decrement queue
+            const queued = document.getElementById('queued-count');
+            if (parseInt(queued.textContent) > 0 && Math.random() > 0.6) {
+                queued.textContent = parseInt(queued.textContent) - 1;
+            }
+        }, 3000);
+        
+        // Add new call to feed occasionally
+        const outcomes = [
+            { status: 'success', icon: '✅', info: 'Completed · 2m 15s · Interested' },
+            { status: 'success', icon: '✅', info: 'Completed · 1m 32s · Callback booked' },
+            { status: 'failed', icon: '❌', info: 'NO_ANSWER · Will retry' },
+            { status: 'amd', icon: '📠', info: 'Voicemail detected · Left message' },
+            { status: 'success', icon: '✅', info: 'Completed · 4m 01s · Not interested' },
+        ];
+        
+        setInterval(() => {
+            if (Math.random() > 0.5) {
+                const feed = document.getElementById('call-feed');
+                const outcome = outcomes[randomInt(0, outcomes.length - 1)];
+                const number = `+61 4${randomInt(10,99)} ${randomInt(100,999)} ${randomInt(100,999)}`;
+                
+                const item = document.createElement('div');
+                item.className = 'call-item';
+                item.style.opacity = '0';
+                item.innerHTML = `
+                    <div class="call-status ${outcome.status}">${outcome.icon}</div>
+                    <div class="call-details">
+                        <div class="call-number">${number}</div>
+                        <div class="call-info">${outcome.info}</div>
+                    </div>
+                    <div class="call-time">just now</div>
+                `;
+                
+                feed.insertBefore(item, feed.firstChild);
+                setTimeout(() => item.style.opacity = '1', 50);
+                
+                // Remove old items
+                while (feed.children.length > 10) {
+                    feed.removeChild(feed.lastChild);
+                }
+            }
+        }, 4000);
+    </script>
+</body>
+</html>
